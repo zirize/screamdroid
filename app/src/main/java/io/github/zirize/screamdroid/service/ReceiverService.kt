@@ -185,6 +185,7 @@ class ReceiverService : Service() {
             deviceName = deviceName(),
             audioPort = { appliedSettings.unicastPort },
             onChosen = { nick -> scope.launch { settingsRepository.setLastPc(nick) } },
+            autoOutput = { appliedSettings.autoOutput },
         )
         control = client
         client.start()

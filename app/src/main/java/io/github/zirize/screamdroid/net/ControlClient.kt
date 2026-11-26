@@ -40,6 +40,8 @@ class ControlClient(
     private val audioPort: () -> Int,
     /** A PC was chosen; remember its nickname for next time. */
     private val onChosen: (String) -> Unit,
+    /** The 「make the PC play through this phone」 switch, read at the moment it matters. */
+    private val autoOutput: () -> Boolean = { false },
     private val port: Int = Control.DEFAULT_PORT,
 ) {
     enum class Phase { IDLE, ASKING, CHOOSING, TAKING }
@@ -148,6 +150,10 @@ class ControlClient(
             Log.i(TAG, "unicast from ${pc.nickname} (${pc.address})")
             onChosen(pc.nickname)
             _state.update { it.copy(phase = Phase.IDLE, unicastFrom = pc.copy(mode = a.mode)) }
+            // 🔑 **Choosing a PC with the switch on also makes it play through this phone.**
+            //    Otherwise a PC left on HDMI agrees to unicast and still sends nothing: the sink
+            //    only carries sound while it is the default output.
+            if (autoOutput()) connectTo(pc)
         } else {
             _state.update { it.copy(phase = Phase.IDLE, message = Message.FAILED) }
         }
@@ -179,13 +185,39 @@ class ControlClient(
                     return@launch
                 }
             }
-            val a = request(pc) { Control.connect(it, instanceId, deviceName) }
-            if (a != null) {
-                Log.i(TAG, "auto output: connected to ${pc.nickname}, ${a.autoOutput}")
-                _state.update {
-                    it.copy(connectedTo = pc, outputHere = a.autoOutput == Control.AutoOutput.ON_DEFAULT)
-                }
+            connectTo(pc)
+        }
+    }
+
+    /**
+     * Connect to [pc] for auto output, first giving any other PC its output back.
+     *
+     * 🔑 One PC at a time: two PCs both switched to this phone would both send to it, and the
+     *    phone can play only one stream (SourceGate).
+     */
+    private suspend fun connectTo(pc: PcChoice.Pc) {
+        val previous = _state.value.connectedTo
+        if (previous != null && previous.address != pc.address) {
+            Log.i(TAG, "auto output: leaving ${previous.nickname} for ${pc.nickname}")
+            sendDisconnect(previous)
+            _state.update { it.copy(connectedTo = null, outputHere = false) }
+        }
+        val a = request(pc) { Control.connect(it, instanceId, deviceName) }
+        if (a != null) {
+            Log.i(TAG, "auto output: connected to ${pc.nickname}, ${a.autoOutput}")
+            _state.update {
+                it.copy(connectedTo = pc, outputHere = a.autoOutput == Control.AutoOutput.ON_DEFAULT)
             }
+        }
+    }
+
+    /** *disconnect* three times, 100 ms apart - a lost one costs the PC its output. */
+    private suspend fun sendDisconnect(pc: PcChoice.Pc) = withContext(Dispatchers.IO) {
+        val s = socket ?: return@withContext
+        val req = Random.nextInt()
+        repeat(3) {
+            runCatching { send(s, pc.address, pc.port, Control.disconnect(req, instanceId)) }
+            delay(100)
         }
     }
 
@@ -193,14 +225,7 @@ class ControlClient(
     fun autoDisconnect() {
         val pc = _state.value.connectedTo ?: return
         _state.update { it.copy(connectedTo = null, outputHere = false) }
-        scope.launch(Dispatchers.IO) {
-            val s = socket ?: return@launch
-            val req = Random.nextInt()
-            repeat(3) {
-                runCatching { send(s, pc.address, pc.port, Control.disconnect(req, instanceId)) }
-                delay(100)
-            }
-        }
+        scope.launch { sendDisconnect(pc) }
     }
 
     /**
