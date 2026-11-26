@@ -202,4 +202,23 @@
     <string name="action_unshare">같이 듣기 해제</string>
     <string name="action_turn_off">끄기</string>
     <string name="tile_off">꺼짐</string>
+    <!-- 유니캐스트 버튼과 자동 출력 -->
+    <string name="unicast_title">PC에서 받기</string>
+    <string name="unicast_off">멀티캐스트 · 모든 폰</string>
+    <string name="unicast_on">유니캐스트 · %1$s</string>
+    <string name="unicast_busy">PC에 묻는 중…</string>
+    <string name="unicast_action_go">이 폰만</string>
+    <string name="unicast_action_back">모두에게</string>
+    <string name="unicast_pick_title">어느 PC로 할까요?</string>
+    <string name="unicast_pick_playing">재생 중</string>
+    <string name="unicast_msg_not_found">답한 PC가 없어요. PC에서 기능이 꺼져 있거나 이 Wi-Fi가 브로드캐스트를 막는 것 같아요.</string>
+    <string name="unicast_msg_failed">PC가 전환하지 않았어요. 다시 눌러 보세요.</string>
+    <string name="unicast_msg_taken">다른 폰이 이 PC를 가져갔어요. 멀티캐스트로 돌아왔어요.</string>
+    <string name="unicast_msg_output_moved">PC 출력이 다른 곳으로 바뀌었어요. 멀티캐스트로 돌아왔어요.</string>
+    <string name="unicast_msg_lost">PC가 더는 이 폰에만 보내지 않아요. 멀티캐스트로 돌아왔어요.</string>
+    <string name="unicast_msg_unicast_off">먼저 설정에서 「유니캐스트도 받기」를 켜 주세요.</string>
+    <string name="auto_output_here">%1$s 소리가 이 폰으로 나와요.</string>
+    <string name="auto_output_connected">%1$s에 연결됨.</string>
+    <string name="settings_auto_output">PC 소리를 이 폰으로</string>
+    <string name="settings_auto_output_note">듣기를 시작하면 PC 기본 출력이 이 폰으로 바뀌고, 끄면 원래대로 돌아가요. PC에서도 이 기능이 켜져 있어야 해요.</string>
 </resources>

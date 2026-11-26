@@ -68,6 +68,7 @@ fun SettingsScreen(
     onSaveBatteryChange: (Boolean) -> Unit,
     onLowLatencyWifiChange: (Boolean) -> Unit,
     onAllowMobileDataChange: (Boolean) -> Unit,
+    onAutoOutputChange: (Boolean) -> Unit,
     onAddTile: () -> Unit,
     onShowGuide: () -> Unit,
 ) {
@@ -104,6 +105,15 @@ fun SettingsScreen(
                     onPortChange = onUnicastPortChange,
                     enabled = settings.unicastEnabled,
                 )
+                RowDivider()
+                // 🔑 Off by default: it changes the PC's default output, and does nothing unless
+                //    the PC has the feature on too (docs/protocol.md 「Control protocol」).
+                SettingRow(
+                    title = stringResource(R.string.settings_auto_output),
+                    supporting = stringResource(R.string.settings_auto_output_note),
+                ) {
+                    AppSwitch(settings.autoOutput, onAutoOutputChange)
+                }
             }
             Note(stringResource(R.string.settings_receiving_note))
 

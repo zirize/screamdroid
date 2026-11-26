@@ -225,4 +225,23 @@
     <string name="action_unshare">Stop sharing</string>
     <string name="action_turn_off">Turn off</string>
     <string name="tile_off">Off</string>
+    <!-- Unicast button and auto output (docs/protocol.md "Control protocol") -->
+    <string name="unicast_title">From the PC</string>
+    <string name="unicast_off">Multicast · every phone</string>
+    <string name="unicast_on">Unicast · %1$s</string>
+    <string name="unicast_busy">Asking the PC…</string>
+    <string name="unicast_action_go">Just this phone</string>
+    <string name="unicast_action_back">Back to all</string>
+    <string name="unicast_pick_title">Which PC?</string>
+    <string name="unicast_pick_playing">playing</string>
+    <string name="unicast_msg_not_found">No PC answered. It may not have the feature on, or this Wi-Fi blocks broadcasts.</string>
+    <string name="unicast_msg_failed">The PC did not switch. Try again.</string>
+    <string name="unicast_msg_taken">Another phone took the PC. Back to multicast.</string>
+    <string name="unicast_msg_output_moved">The PC moved its output elsewhere. Back to multicast.</string>
+    <string name="unicast_msg_lost">The PC is no longer sending to this phone alone. Back to multicast.</string>
+    <string name="unicast_msg_unicast_off">Turn on "Also receive unicast" in Settings first.</string>
+    <string name="auto_output_here">%1$s is playing through this phone.</string>
+    <string name="auto_output_connected">Connected to %1$s.</string>
+    <string name="settings_auto_output">Make the PC play through this phone</string>
+    <string name="settings_auto_output_note">When listening starts, the PC switches its default output to this phone, and switches back when it stops. The PC needs the feature on too.</string>
 </resources>

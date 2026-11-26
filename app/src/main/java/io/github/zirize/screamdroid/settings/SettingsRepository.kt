@@ -43,6 +43,8 @@ class SettingsRepository(context: Context) {
             allowMobileData = prefs[MOBILE] ?: defaults.allowMobileData,
             saveBatteryWhenSilent = prefs[SAVE_BATTERY] ?: defaults.saveBatteryWhenSilent,
             guideSeen = prefs[GUIDE_SEEN] ?: defaults.guideSeen,
+            autoOutput = prefs[AUTO_OUTPUT] ?: defaults.autoOutput,
+            lastPc = prefs[LAST_PC] ?: defaults.lastPc,
         )
     }
 
@@ -98,6 +100,14 @@ class SettingsRepository(context: Context) {
         store.edit { it[GUIDE_SEEN] = seen }
     }
 
+    suspend fun setAutoOutput(on: Boolean) {
+        store.edit { it[AUTO_OUTPUT] = on }
+    }
+
+    suspend fun setLastPc(nickname: String) {
+        store.edit { it[LAST_PC] = nickname }
+    }
+
     private companion object {
         val PORT = intPreferencesKey("port")
         val BUFFER = stringPreferencesKey("buffer_policy")
@@ -131,6 +141,8 @@ class SettingsRepository(context: Context) {
         val MOBILE = booleanPreferencesKey("allow_mobile_data")
         val SAVE_BATTERY = booleanPreferencesKey("save_battery_when_silent")
         val GUIDE_SEEN = booleanPreferencesKey("guide_seen")
+        val AUTO_OUTPUT = booleanPreferencesKey("auto_output")
+        val LAST_PC = stringPreferencesKey("last_pc")
 
         /** A stored name that no longer exists - a renamed preset, say - falls back to null. */
         fun <T : Enum<T>> enumOr(entries: List<T>, name: String): T? =

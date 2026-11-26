@@ -88,6 +88,7 @@ private fun ReceiverRoute() {
     val snapshot by ReceiverService.snapshot.collectAsStateWithLifecycle()
     val history by ReceiverService.history.collectAsStateWithLifecycle()
     val stopReason by ReceiverService.stopReason.collectAsStateWithLifecycle()
+    val control by ReceiverService.control.collectAsStateWithLifecycle()
     val events by EventLog.entries.collectAsStateWithLifecycle()
 
     // 🔑 The screen reads the stored settings directly rather than through the service, so they
@@ -105,6 +106,9 @@ private fun ReceiverRoute() {
     var batteryExempt by remember { mutableStateOf(true) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         batteryExempt = PowerExemption.isExempt(context)
+        // 🔑 The status check: a PC that restarted or a notice that got lost is corrected here,
+        //    without a timer. Does nothing unless the button says unicast.
+        ReceiverService.unicastCheck(context)
     }
 
     // 🔴 **Decided once, from the stored value, before anything is drawn.** `stored` starts at
@@ -182,6 +186,11 @@ private fun ReceiverRoute() {
                     onOpenSettings = { screen = Screen.SETTINGS },
                     onOpenDiagnostics = { screen = Screen.DIAGNOSTICS },
                     onOpenCall = { screen = Screen.CALL },
+                    control = control,
+                    onUnicastPress = { ReceiverService.unicastPress(context) },
+                    onUnicastList = { ReceiverService.unicastList(context) },
+                    onUnicastPick = { ReceiverService.unicastPick(context, it) },
+                    onUnicastDismiss = { ReceiverService.unicastDismiss(context) },
                 )
 
                 Screen.CALL -> CallScreen(snapshot) { screen = Screen.MAIN }
@@ -201,6 +210,7 @@ private fun ReceiverRoute() {
                     onSaveBatteryChange = { scope.launch { repository.setSaveBatteryWhenSilent(it) } },
                     onLowLatencyWifiChange = { scope.launch { repository.setLowLatencyWifi(it) } },
                     onAllowMobileDataChange = { scope.launch { repository.setAllowMobileData(it) } },
+                    onAutoOutputChange = { scope.launch { repository.setAutoOutput(it) } },
                     onAddTile = { if (!requestAddTile(context)) tileHelp = true },
                     onShowGuide = { screen = Screen.GUIDE },
                 )

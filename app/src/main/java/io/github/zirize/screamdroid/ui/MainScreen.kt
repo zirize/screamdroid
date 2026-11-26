@@ -2,6 +2,9 @@ package io.github.zirize.screamdroid.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.zirize.screamdroid.R
 import io.github.zirize.screamdroid.audio.Volume
+import io.github.zirize.screamdroid.net.ControlClient
+import io.github.zirize.screamdroid.net.PcChoice
 import io.github.zirize.screamdroid.net.ScreamReceiver
 import io.github.zirize.screamdroid.service.Blocked
 import io.github.zirize.screamdroid.service.PauseCause
@@ -68,6 +73,11 @@ fun MainScreen(
     onOpenSettings: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenCall: () -> Unit,
+    control: ControlClient.State = ControlClient.State(),
+    onUnicastPress: () -> Unit = {},
+    onUnicastList: () -> Unit = {},
+    onUnicastPick: (Int) -> Unit = {},
+    onUnicastDismiss: () -> Unit = {},
 ) {
     var showQr by remember { mutableStateOf(false) }
     val settings = snapshot.settings
@@ -104,6 +114,7 @@ fun MainScreen(
             StatusCard(snapshot, stopReason, onToggle, onVolumeChange)
             // 🔴 Under the state and above everything else: it is not about this moment, which is
             //    what the card above answers, but it decides whether there will be a next one.
+            if (snapshot.running) UnicastCard(control, onUnicastPress, onUnicastList)
             if (batteryRestricted) PowerWarningCard(onFixBattery)
             StreamCard(snapshot, onOpenDiagnostics)
             AddressCard(shown, multicast) { showQr = true }
@@ -117,6 +128,110 @@ fun MainScreen(
     if (showQr && shown != null) {
         QrDialog(shown) { showQr = false }
     }
+    if (control.phase == ControlClient.Phase.CHOOSING) {
+        PcListDialog(control.choices, onUnicastPick, onUnicastDismiss)
+    }
+}
+
+/**
+ * The unicast button: multicast by default, one tap asks a PC to send to this phone alone, the
+ * next tap gives it back. A long press always shows the PC list.
+ *
+ * 🔑 **It names the PC, not the address.** The person picked a nickname; the address is DHCP's.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun UnicastCard(control: ControlClient.State, onPress: () -> Unit, onLongPress: () -> Unit) {
+    val unicast = control.unicastFrom
+    val busy = control.phase == ControlClient.Phase.ASKING || control.phase == ControlClient.Phase.TAKING
+    Card(padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.unicast_title),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Tone.Dim,
+                )
+                Text(
+                    text = when {
+                        busy -> stringResource(R.string.unicast_busy)
+                        unicast != null -> stringResource(R.string.unicast_on, unicast.nickname)
+                        else -> stringResource(R.string.unicast_off)
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (unicast != null) Tone.Accent else Tone.Text,
+                )
+            }
+            Text(
+                text = stringResource(if (unicast != null) R.string.unicast_action_back else R.string.unicast_action_go),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Tone.Control)
+                    .combinedClickable(enabled = !busy, onClick = onPress, onLongClick = onLongPress)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        val note = when (control.message) {
+            ControlClient.Message.NOT_FOUND -> R.string.unicast_msg_not_found
+            ControlClient.Message.FAILED -> R.string.unicast_msg_failed
+            ControlClient.Message.TAKEN -> R.string.unicast_msg_taken
+            ControlClient.Message.OUTPUT_MOVED -> R.string.unicast_msg_output_moved
+            ControlClient.Message.LOST -> R.string.unicast_msg_lost
+            ControlClient.Message.UNICAST_OFF -> R.string.unicast_msg_unicast_off
+            null -> null
+        }
+        if (note != null) Note(stringResource(note), Modifier.padding(top = 8.dp))
+        val connected = control.connectedTo
+        if (connected != null) {
+            Note(
+                stringResource(
+                    if (control.outputHere) R.string.auto_output_here else R.string.auto_output_connected,
+                    connected.nickname,
+                ),
+                Modifier.padding(top = 6.dp),
+            )
+        }
+    }
+}
+
+/** Several PCs answered: pick one by nickname. Those sending sound now come first. */
+@Composable
+private fun PcListDialog(pcs: List<PcChoice.Pc>, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+        },
+        title = { Text(stringResource(R.string.unicast_pick_title)) },
+        text = {
+            Column {
+                pcs.forEachIndexed { i, pc ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onPick(i) }
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = PcChoice.label(pc, pcs),
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        if (pc.sendingNow) {
+                            Text(
+                                text = stringResource(R.string.unicast_pick_playing),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Tone.Accent,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
 }
 
 /** State, the master switch, the meter and the fader - everything that is about *now*. */

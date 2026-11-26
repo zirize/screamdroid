@@ -67,6 +67,21 @@ data class Settings(
      *    flicker past on a launch where one of them was late.
      */
     val guideSeen: Boolean = false,
+    /**
+     * Auto output: when the receiver starts, tell the PC this phone is here so the PC makes it
+     * its default output, and restore the PC's previous output when it stops.
+     *
+     * 🔑 **Off by default.** It changes something on the PC, and it does nothing unless the PC
+     *    has `discovery.auto.output` on as well - see docs/protocol.md 「Control protocol」.
+     */
+    val autoOutput: Boolean = false,
+    /**
+     * The nickname of the PC chosen last with the unicast button, "" for none.
+     *
+     * 🔑 **By nickname, not address**: the address comes from DHCP and changes; the nickname is
+     *    what the person picked from the list.
+     */
+    val lastPc: String = "",
 ) {
     companion object {
         /**

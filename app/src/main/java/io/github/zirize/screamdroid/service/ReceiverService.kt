@@ -20,6 +20,7 @@ import io.github.zirize.screamdroid.audio.IdlePolicy
 import io.github.zirize.screamdroid.audio.InterruptionPolicy
 import io.github.zirize.screamdroid.audio.Peaks
 import io.github.zirize.screamdroid.audio.Volume
+import io.github.zirize.screamdroid.net.ControlClient
 import io.github.zirize.screamdroid.net.ReceiverStats
 import io.github.zirize.screamdroid.net.ScreamReceiver
 import io.github.zirize.screamdroid.settings.CallBehavior
@@ -90,6 +91,15 @@ class ReceiverService : Service() {
     @Volatile private var meteredOnly = false
     private var connectivity: ConnectivityManager? = null
 
+    /**
+     * The unicast button and auto output (docs/protocol.md 「Control protocol」).
+     * 🔑 One per session, like the receiver's counters; created with the session, stopped with it.
+     */
+    private var control: ControlClient? = null
+
+    /** Whether Wi-Fi (or Ethernet) is up, so its return can trigger auto output again. */
+    @Volatile private var onLocalNetwork = false
+
     /** True while a charger is attached. Written by [powerCallback]. See [applyKeepAwake]. */
     @Volatile private var charging = false
     private var watchingCharging = false
@@ -111,6 +121,14 @@ class ReceiverService : Service() {
             ACTION_RESUME -> setPaused(false, PauseCause.NONE)
             ACTION_RESET_STATS -> resetCounters()
             ACTION_TOGGLE_SHARE -> toggleShare()
+            ACTION_UNICAST_PRESS -> control?.press(appliedSettings.lastPc, appliedSettings.unicastEnabled)
+            ACTION_UNICAST_LIST -> control?.pressLong(appliedSettings.lastPc, appliedSettings.unicastEnabled)
+            ACTION_UNICAST_PICK -> {
+                val i = intent.getIntExtra(EXTRA_INDEX, -1)
+                control?.state?.value?.choices?.getOrNull(i)?.let { control?.pick(it) }
+            }
+            ACTION_UNICAST_DISMISS -> control?.dismissChoices()
+            ACTION_UNICAST_CHECK -> control?.check()
             else -> startReceiving()
         }
         // 🔴 Every path has to reach startForeground quickly, including the action intents that
@@ -133,6 +151,7 @@ class ReceiverService : Service() {
         scope.launch {
             appliedSettings = settingsRepository.settings.first()
             ensureReceiver()
+            startControl()
             // 🔴 After the receiver, and therefore after startForeground: from target SDK 35 the
             //    system grants focus only to the top app or one with a running foreground
             //    service, so an earlier request is simply refused.
@@ -160,6 +179,28 @@ class ReceiverService : Service() {
         }
     }
 
+    private fun startControl() {
+        val client = ControlClient(
+            scope = scope,
+            deviceName = deviceName(),
+            audioPort = { appliedSettings.unicastPort },
+            onChosen = { nick -> scope.launch { settingsRepository.setLastPc(nick) } },
+        )
+        control = client
+        client.start()
+        scope.launch { client.state.collect { _control.value = it } }
+        if (appliedSettings.autoOutput) client.autoConnect(appliedSettings.lastPc)
+    }
+
+    /** What the PC's log calls this phone: the name set in the phone's settings, else the model. */
+    private fun deviceName(): String =
+        runCatching {
+            android.provider.Settings.Global.getString(
+                contentResolver,
+                android.provider.Settings.Global.DEVICE_NAME,
+            )
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: Build.MODEL
+
     private fun blockedBy(): Blocked =
         if (meteredOnly && !appliedSettings.allowMobileData) Blocked.MOBILE_DATA else Blocked.NONE
 
@@ -174,10 +215,16 @@ class ReceiverService : Service() {
             val local = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
             meteredOnly = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && !local
+            // 🔑 Back on the home network: tell the PC again (harmless if it already knows).
+            if (local && !onLocalNetwork && appliedSettings.autoOutput) {
+                scope.launch { control?.autoConnect(appliedSettings.lastPc) }
+            }
+            onLocalNetwork = local
         }
 
         override fun onLost(network: Network) {
             meteredOnly = false
+            onLocalNetwork = false
         }
     }
 
@@ -209,6 +256,9 @@ class ReceiverService : Service() {
                 settings.unicastEnabled != previous.unicastEnabled ||
                 settings.multicastGroup != previous.multicastGroup
             appliedSettings = settings
+            if (settings.autoOutput != previous.autoOutput) {
+                if (settings.autoOutput) control?.autoConnect(settings.lastPc) else control?.autoDisconnect()
+            }
 
             if (needsNewSocket && receiver != null) {
                 receiver?.stop()
@@ -783,6 +833,10 @@ class ReceiverService : Service() {
     }
 
     override fun onDestroy() {
+        // 🔴 Before the scope goes: release and disconnect have to reach the PC.
+        control?.stop()
+        control = null
+        _control.value = ControlClient.State()
         scope.cancel()
         focusController?.abandon()
         focusController = null
@@ -837,6 +891,12 @@ class ReceiverService : Service() {
         const val ACTION_RESUME = "io.github.zirize.screamdroid.RESUME"
         const val ACTION_RESET_STATS = "io.github.zirize.screamdroid.RESET_STATS"
         const val ACTION_TOGGLE_SHARE = "io.github.zirize.screamdroid.TOGGLE_SHARE"
+        const val ACTION_UNICAST_PRESS = "io.github.zirize.screamdroid.UNICAST_PRESS"
+        const val ACTION_UNICAST_LIST = "io.github.zirize.screamdroid.UNICAST_LIST"
+        const val ACTION_UNICAST_PICK = "io.github.zirize.screamdroid.UNICAST_PICK"
+        const val ACTION_UNICAST_DISMISS = "io.github.zirize.screamdroid.UNICAST_DISMISS"
+        const val ACTION_UNICAST_CHECK = "io.github.zirize.screamdroid.UNICAST_CHECK"
+        const val EXTRA_INDEX = "index"
 
         private val _snapshot = MutableStateFlow(ReceiverSnapshot())
 
@@ -847,6 +907,29 @@ class ReceiverService : Service() {
 
         /** Why the last session ended, so a receiver that switched itself off can say why. */
         val stopReason: StateFlow<StopReason> = _stopReason.asStateFlow()
+
+        private val _control = MutableStateFlow(ControlClient.State())
+
+        /** The unicast button and auto output, for the screen. */
+        val control: StateFlow<ControlClient.State> = _control.asStateFlow()
+
+        /** 🚫 These only mean something while a session runs; otherwise they would start one. */
+        fun unicastPress(context: Context) = sendIfRunning(context, ACTION_UNICAST_PRESS)
+        fun unicastList(context: Context) = sendIfRunning(context, ACTION_UNICAST_LIST)
+        fun unicastDismiss(context: Context) = sendIfRunning(context, ACTION_UNICAST_DISMISS)
+        fun unicastCheck(context: Context) = sendIfRunning(context, ACTION_UNICAST_CHECK)
+        fun unicastPick(context: Context, index: Int) {
+            if (!_snapshot.value.running) return
+            context.startForegroundService(
+                Intent(context, ReceiverService::class.java)
+                    .setAction(ACTION_UNICAST_PICK)
+                    .putExtra(EXTRA_INDEX, index),
+            )
+        }
+
+        private fun sendIfRunning(context: Context, action: String) {
+            if (_snapshot.value.running) send(context, action)
+        }
 
         private val _history = MutableStateFlow<List<Int>>(emptyList())
 
