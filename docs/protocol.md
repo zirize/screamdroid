@@ -78,7 +78,7 @@ Every packet starts with:
 | `1` | query | `9..12` request id | nothing; answers |
 | `2` | take | `9..12` request id · `13..14` audio port the phone listens on · `15` name length n · `16..` device name | sends audio to the packet's source address at that port; the previous phone, if any, gets a *notice* (reason 1); answers |
 | `3` | release | `9..12` request id | back to the configured address, if this phone is the unicast target; answers |
-| `6` | connect | `9..12` request id · `13..16` instance id · `17` name length n · `18..` device name | auto output: adds the phone; the first one makes the sink the default; answers |
+| `6` | connect | `9..12` request id · `13..16` instance id · `17` name length n · `18..` device name | auto output: adds the phone (a repeat only updates its address); makes the sink the default if it is not, remembering the previous default; answers |
 | `7` | disconnect | `9..12` request id · `13..16` instance id | auto output: removes the phone; the last one restores the remembered default; answers |
 | `8` | keepalive | `9..12` request id · `13..16` instance id | reserved for a later version; ignored now, no answer |
 
