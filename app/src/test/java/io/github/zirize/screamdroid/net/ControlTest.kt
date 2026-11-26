@@ -35,7 +35,7 @@ class ControlTest {
 
     @Test
     fun `an answer is read field by field`() {
-        val name = "서재 PC".toByteArray()
+        val name = "Café PC".toByteArray()
         val p = magic + bytes(4, 1, 0, 0, 0, 0xEF, 0xBE, 0xAD, 0xDE, 1, 1, 2, name.size) + name
         val a = Control.parseAnswer(p)!!
         assertEquals(1, a.requestId)
@@ -43,7 +43,7 @@ class ControlTest {
         assertEquals(Control.Mode.UNICAST_TO_YOU, a.mode)
         assertEquals(true, a.sendingNow)
         assertEquals(Control.AutoOutput.ON_DEFAULT, a.autoOutput)
-        assertEquals("서재 PC", a.nickname)
+        assertEquals("Café PC", a.nickname)
     }
 
     @Test
@@ -74,8 +74,8 @@ class ControlTest {
 
     @Test
     fun `a long name is cut at a character boundary`() {
-        val cut = Control.utf8Cut("가".repeat(20))   // 60 bytes
+        val cut = Control.utf8Cut("€".repeat(20))   // 60 bytes
         assertEquals(30, cut.size)                   // 10 whole characters, not 32 bytes
-        assertEquals("가".repeat(10), String(cut, Charsets.UTF_8))
+        assertEquals("€".repeat(10), String(cut, Charsets.UTF_8))
     }
 }

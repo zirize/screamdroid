@@ -105,7 +105,7 @@ object Control {
     /**
      * Cut to [NAME_MAX] bytes without splitting a character.
      *
-     * 🔑 A device name like "홍길동의 Galaxy" is more than 32 bytes in UTF-8 long before it is 32
+     * 🔑 A device name in Korean or Japanese is more than 32 bytes in UTF-8 long before it is 32
      *    characters, and half a character on the wire is a broken name in the PC's log.
      */
     fun utf8Cut(text: String, max: Int = NAME_MAX): ByteArray {
