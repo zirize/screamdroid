@@ -168,26 +168,9 @@ class ControlClient(
 
     // ── auto output ──────────────────────────────────────────────────────────
 
-    /**
-     * Tell a PC this phone is here, so it makes this phone its default output.
-     *
-     * 🔑 **Only a PC that has the feature on is a candidate**, and with several of those it takes
-     *    the remembered one; an unclear choice connects to nobody rather than to the wrong PC.
-     *    Repeating it is harmless - the PC knows this phone by [instanceId].
-     */
-    fun autoConnect(remembered: String) {
-        scope.launch {
-            val candidates = ask().filter { it.autoOutput != Control.AutoOutput.OFF }
-            val pc = when (val r = PcChoice.choose(candidates, remembered)) {
-                is PcChoice.Result.Take -> r.pc
-                else -> {
-                    Log.i(TAG, "auto output: ${candidates.size} candidates, none chosen")
-                    return@launch
-                }
-            }
-            connectTo(pc)
-        }
-    }
+    // 🔴 **Only the 「Just this phone」 press connects - never the receiver starting.** Starting
+    //    would switch a PC whose old setup still sends elsewhere, and a phone with no headphones
+    //    in could suddenly play out loud (user, 2026-11-10). Stopping still disconnects.
 
     /**
      * Connect to [pc] for auto output, first giving any other PC its output back.

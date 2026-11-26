@@ -243,5 +243,5 @@
     <string name="auto_output_here">%1$s is playing through this phone.</string>
     <string name="auto_output_connected">Connected to %1$s.</string>
     <string name="settings_auto_output">Make the PC play through this phone</string>
-    <string name="settings_auto_output_note">When listening starts, or when you pick a PC with the button, that PC switches its default output to this phone, and switches back when listening stops. The PC needs the feature on too.</string>
+    <string name="settings_auto_output_note">When you pick a PC with "Just this phone", that PC switches its default output to this phone, and switches back when listening stops. The PC needs the feature on too.</string>
 </resources>

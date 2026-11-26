@@ -220,5 +220,5 @@
     <string name="auto_output_here">%1$s 소리가 이 폰으로 나와요.</string>
     <string name="auto_output_connected">%1$s에 연결됨.</string>
     <string name="settings_auto_output">PC 소리를 이 폰으로</string>
-    <string name="settings_auto_output_note">듣기를 시작하거나 버튼으로 PC를 고르면 그 PC의 기본 출력이 이 폰으로 바뀌고, 듣기를 끄면 원래대로 돌아가요. PC에서도 이 기능이 켜져 있어야 해요.</string>
+    <string name="settings_auto_output_note">「이 폰만」으로 PC를 고르면 그 PC의 기본 출력이 이 폰으로 바뀌고, 듣기를 끄면 원래대로 돌아가요. PC에서도 이 기능이 켜져 있어야 해요.</string>
 </resources>

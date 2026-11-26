@@ -97,9 +97,6 @@ class ReceiverService : Service() {
      */
     private var control: ControlClient? = null
 
-    /** Whether Wi-Fi (or Ethernet) is up, so its return can trigger auto output again. */
-    @Volatile private var onLocalNetwork = false
-
     /** True while a charger is attached. Written by [powerCallback]. See [applyKeepAwake]. */
     @Volatile private var charging = false
     private var watchingCharging = false
@@ -190,7 +187,6 @@ class ReceiverService : Service() {
         control = client
         client.start()
         scope.launch { client.state.collect { _control.value = it } }
-        if (appliedSettings.autoOutput) client.autoConnect(appliedSettings.lastPc)
     }
 
     /** What the PC's log calls this phone: the name set in the phone's settings, else the model. */
@@ -216,16 +212,10 @@ class ReceiverService : Service() {
             val local = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
                 caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
             meteredOnly = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && !local
-            // 🔑 Back on the home network: tell the PC again (harmless if it already knows).
-            if (local && !onLocalNetwork && appliedSettings.autoOutput) {
-                scope.launch { control?.autoConnect(appliedSettings.lastPc) }
-            }
-            onLocalNetwork = local
         }
 
         override fun onLost(network: Network) {
             meteredOnly = false
-            onLocalNetwork = false
         }
     }
 
@@ -258,7 +248,8 @@ class ReceiverService : Service() {
                 settings.multicastGroup != previous.multicastGroup
             appliedSettings = settings
             if (settings.autoOutput != previous.autoOutput) {
-                if (settings.autoOutput) control?.autoConnect(settings.lastPc) else control?.autoDisconnect()
+                // 🔑 Turning it on connects nothing; the next 「Just this phone」 press does.
+                if (!settings.autoOutput) control?.autoDisconnect()
             }
 
             if (needsNewSocket && receiver != null) {
