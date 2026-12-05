@@ -164,6 +164,15 @@ class ControlClient(
         // 🔑 Multicast either way: an unanswered release most likely means the PC already went
         //    back by itself, and the group is joined regardless.
         _state.update { it.copy(unicastFrom = null, message = null) }
+        // 🔑 **Leaving 「Just this phone」 also gives that PC its output back.** The press that
+        //    took the PC connected it, so the press that lets go disconnects it; otherwise the
+        //    PC stays on this phone's sink until the switch is turned off or the service stops.
+        val connected = _state.value.connectedTo
+        if (connected != null && connected.address == pc.address) {
+            Log.i(TAG, "auto output: released ${pc.nickname}, disconnecting")
+            _state.update { it.copy(connectedTo = null, outputHere = false) }
+            sendDisconnect(connected)
+        }
     }
 
     // ── auto output ──────────────────────────────────────────────────────────

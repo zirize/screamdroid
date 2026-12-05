@@ -86,7 +86,9 @@ Every packet starts with:
   action can be dropped.
 - **instance id**: random per start of the phone's receiver service; it names the phone in the
   connected set even if its address changes.
-- *disconnect* is sent three times, 100 ms apart. Repeats are harmless.
+- *disconnect* is sent three times, 100 ms apart. Repeats are harmless. The phone sends it when it
+  lets go of a PC it connected (the unicast button pressed again), when auto output is switched
+  off, and when its receiver service stops.
 
 ### Sender → phone
 
